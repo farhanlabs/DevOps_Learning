@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  # --- Backend API (Node.js) ---
+  backend:
+    build:
+      context: ./server
+    ports:
+      - "3000:3000"  # Aapke laptop ka port 3000 ab container ke port 3000 se jud gaya hai
+    env_file:
+      - ./server/.env  # Isse aapka MONGO_URI, JWT_SECRET, PORT, aur ORIGIN automatic load ho jayenge
+
+  # --- Frontend (React + Nginx) ---
+  frontend:
+    build:
+      context: ./client
+    ports:
+      - "80:80"  # Browser me aap sirf http://localhost kholenge
+    depends_on:
+      - backend

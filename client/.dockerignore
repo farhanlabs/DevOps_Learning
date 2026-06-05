@@ -1,0 +1,19 @@
+# Local dependencies (Yeh container ke andar fresh install hongi)
+node_modules
+
+# Local builds (Nginx stage khud naya build banayega)
+dist
+build
+
+# Debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Docker files (Inki container ke andar zaroorat nahi hai)
+Dockerfile
+.dockerignore
+
+# Source control
+.git
+.gitignore

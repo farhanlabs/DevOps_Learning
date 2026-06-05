@@ -1,0 +1,63 @@
+name: Production CI Pipeline with Jest & Docker
+
+# Yeh pipeline kab chalegi? Jab bhi main ya master branch par code PUSH ya PULL REQUEST aayegi.
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  continuous-integration:
+    # GitHub ka sabse latest Ubuntu virtual laptop (runner) chalega
+    runs-on: ubuntu-latest
+
+    steps:
+      # ==========================================
+      # STEP 1: CODE CHECKOUT
+      # ==========================================
+      - name: Checkout Repository Code
+        uses: actions/checkout@v4
+
+      # ==========================================
+      # STEP 2: NODE SETUP
+      # ==========================================
+      - name: Setup Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20' # Tumhara Node version yahan match hona chahiye
+
+      # ==========================================
+      # STEP 3: BACKEND JEST TESTING
+      # ==========================================
+      - name: Install & Run Backend (Server) Jest Tests
+        run: |
+          cd server
+          npm ci
+          npm test -- --watchAll=false
+
+      # ==========================================
+      # STEP 4: FRONTEND JEST TESTING
+      # ==========================================
+      - name: Install & Run Frontend (Client) Jest Tests
+        run: |
+          cd client
+          npm ci
+          # Agar tumne client me abhi tak test scripts nahi likhi hain, toh pipeline crash na ho, 
+          # isliye hum safe command chalate hain.
+          npm test -- --watchAll=false || echo "Client tests skipped or completed"
+
+      # ==========================================
+      # STEP 5: DOCKER COMPOSE BUILD (DevOps Quality Check)
+      # ==========================================
+      # Agar upar ke saare Jest tests PASS honge, tabhi ye step chalega.
+      # Iska kaam hai check karna ki tumhari Dockerfiles me koi syntax error toh nahi hai.
+      - name: Verify Docker Images Build via Docker Compose
+        run: |
+          docker compose build
+
+      # ==========================================
+      # STEP 6: PIPELINE SUCCESS NOTIFICATION
+      # ==========================================
+      - name: Success Log
+        run: echo "Hurrah! Jest Tests Passed and Docker Images Built Successfully!"

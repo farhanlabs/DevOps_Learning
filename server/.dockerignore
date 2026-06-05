@@ -1,0 +1,19 @@
+# Local dependencies
+node_modules
+
+# Debug aur runtime logs
+npm-debug.log*
+logs
+*.log
+
+# Docker files
+Dockerfile
+.dockerignore
+
+# Environment variables (Taaki hardcoded secrets image me na jayein)
+.env
+.env.test
+
+# Source control
+.git
+.gitignore
