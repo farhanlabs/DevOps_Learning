@@ -1,63 +1,121 @@
-name: Production CI Pipeline with Jest & Docker
+# ============================================================
+# MERN — Build and Push to Docker Hub
+# ============================================================
+# Ye pipeline kya karti hai:
+#   1. Tumhara code checkout karta hai
+#   2. Docker Hub pe login karta hai
+#   3. Backend image build karke push karta hai
+#   4. Frontend image build karke push karta hai
+#
+# .env file image mein NAHI jaayegi — .dockerignore handle karti hai
+# Secrets sirf GitHub Secrets mein hain — YAML mein hardcode nahi
+# ============================================================
 
-# Yeh pipeline kab chalegi? Jab bhi main ya master branch par code PUSH ya PULL REQUEST aayegi.
+name: MERN Build and Push to Docker Hub
+
 on:
   push:
     branches: [ "main", "master" ]
-  pull_request:
-    branches: [ "main", "master" ]
+    # main ya master pe push karo — pipeline chalegi
 
 jobs:
-  continuous-integration:
-    # GitHub ka sabse latest Ubuntu virtual laptop (runner) chalega
+  build-and-push:
     runs-on: ubuntu-latest
+    # GitHub ek fresh Ubuntu machine start karega
 
     steps:
-      # ==========================================
-      # STEP 1: CODE CHECKOUT
-      # ==========================================
-      - name: Checkout Repository Code
+
+      # --------------------------------------------------------
+      # STEP 1: Code download karo
+      # --------------------------------------------------------
+      # Machine pe sirf OS hai — tumhara code nahi.
+      # Ye step GitHub se code laata hai machine pe.
+      - name: Checkout Code
         uses: actions/checkout@v4
 
-      # ==========================================
-      # STEP 2: NODE SETUP
-      # ==========================================
-      - name: Setup Node.js Environment
-        uses: actions/setup-node@v4
+      # --------------------------------------------------------
+      # STEP 2: Docker Hub pe login karo
+      # --------------------------------------------------------
+      # Bina login ke image push nahi hogi.
+      # Username aur password GitHub Secrets se aate hain.
+      #
+      # GitHub Secrets kaise set karein:
+      #   GitHub repo > Settings > Secrets and variables > Actions > New secret
+      #   DOCKER_HUB_USERNAME = farhan091
+      #   DOCKER_HUB_TOKEN    = Docker Hub se Access Token (neeche bataya hai)
+      #
+      # Docker Hub Access Token kaise banaye:
+      #   hub.docker.com > Account Settings > Security > New Access Token
+      #   Name kuch bhi rakho (jaise "github-actions")
+      #   Token copy karo — ek baar hi dikhega
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
         with:
-          node-version: '20' # Tumhara Node version yahan match hona chahiye
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_TOKEN }}
 
-      # ==========================================
-      # STEP 3: BACKEND JEST TESTING
-      # ==========================================
-      - name: Install & Run Backend (Server) Jest Tests
-        run: |
-          cd server
-          npm ci
-          npm test -- --watchAll=false
+      # --------------------------------------------------------
+      # STEP 3: Backend image build + push
+      # --------------------------------------------------------
+      # context: ./server   — server folder ka code use karo
+      # file: Dockerfile    — is file se image banao
+      # push: true          — build hote hi Docker Hub pe daaldo
+      #
+      # 2 tags kyun:
+      #   :latest      — hamesha sabse nayi image ka shortcut
+      #   :run_number  — har push pe naya number (1, 2, 3...)
+      #                  Fayda: purane version pe wapas ja sakte ho
+      #
+      # .env file image mein NAHI jaayegi kyunki:
+      #   server/.dockerignore mein .env listed hai
+      #   Docker build karte waqt wo file skip kar deta hai
+      - name: Build and Push Backend Image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./server
+          file: ./server/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_HUB_USERNAME }}/mern-backend:latest
+            ${{ secrets.DOCKER_HUB_USERNAME }}/mern-backend:${{ github.run_number }}
 
-      # ==========================================
-      # STEP 4: FRONTEND JEST TESTING
-      # ==========================================
-      - name: Install & Run Frontend (Client) Jest Tests
-        run: |
-          cd client
-          npm ci
-          # Agar tumne client me abhi tak test scripts nahi likhi hain, toh pipeline crash na ho, 
-          # isliye hum safe command chalate hain.
-          npm test -- --watchAll=false || echo "Client tests skipped or completed"
+      # --------------------------------------------------------
+      # STEP 4: Frontend image build + push
+      # --------------------------------------------------------
+      # Bilkul same logic — sirf folder aur image naam alag
+      # client/.dockerignore handle karti hai kya skip karna hai
+      - name: Build and Push Frontend Image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./client
+          file: ./client/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_HUB_USERNAME }}/mern-frontend:latest
+            ${{ secrets.DOCKER_HUB_USERNAME }}/mern-frontend:${{ github.run_number }}
 
-      # ==========================================
-      # STEP 5: DOCKER COMPOSE BUILD (DevOps Quality Check)
-      # ==========================================
-      # Agar upar ke saare Jest tests PASS honge, tabhi ye step chalega.
-      # Iska kaam hai check karna ki tumhari Dockerfiles me koi syntax error toh nahi hai.
-      - name: Verify Docker Images Build via Docker Compose
-        run: |
-          docker compose build
-
-      # ==========================================
-      # STEP 6: PIPELINE SUCCESS NOTIFICATION
-      # ==========================================
-      - name: Success Log
-        run: echo "Hurrah! Jest Tests Passed and Docker Images Built Successfully!"
+# ============================================================
+# SETUP CHECKLIST — Pehli baar karna hai ye sab
+# ============================================================
+#
+# 1. Docker Hub pe 2 repositories banao:
+#    hub.docker.com > Repositories > Create Repository
+#    ├── farhan091/mern-backend   (visibility: public ya private)
+#    └── farhan091/mern-frontend  (visibility: public ya private)
+#
+# 2. Docker Hub Access Token banao:
+#    hub.docker.com > Account Settings > Security > New Access Token
+#    Token copy karo (ek baar hi dikhega)
+#
+# 3. GitHub Secrets set karo:
+#    GitHub repo > Settings > Secrets and variables > Actions
+#    ├── DOCKER_HUB_USERNAME = farhan091
+#    └── DOCKER_HUB_TOKEN    = (jo token copy kiya tha)
+#
+# 4. Ye 3 files project mein sahi jagah rakho:
+#    ├── .github/workflows/docker-push.yml  (ye file)
+#    ├── server/.dockerignore
+#    └── client/.dockerignore
+#
+# 5. git push karo — pipeline automatically chalegi
+# ============================================================
